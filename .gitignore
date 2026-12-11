@@ -1,0 +1,9 @@
+# Compilados
+out/
+*.class
+
+# IntelliJ
+.idea/
+
+# macOS
+.DS_Store
