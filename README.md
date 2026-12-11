@@ -44,14 +44,11 @@ En IntelliJ IDEA: abrir la carpeta y ejecutar `src/GestorIP.java`.
 ## Ejemplo
 
 ```
-MAPA DE LA RED
-
 Administracion
-IP               ESTADO      DISPOSITIVO           RESPONSABLE
 192.168.10.1     RESERVADA
-192.168.10.2     OCUPADA     PC-Admin01            Laura Mendez
-192.168.10.3     OCUPADA     Laptop-Admin02        Jorge Ruiz
-192.168.10.4     OCUPADA     Imp-Admin             Laura Mendez
+192.168.10.2     OCUPADA     PC-Admin01 - Laura Mendez
+192.168.10.3     OCUPADA     Laptop-Admin02 - Jorge Ruiz
+192.168.10.4     OCUPADA     Imp-Admin - Laura Mendez
 192.168.10.5     LIBRE
 ```
 
