@@ -27,31 +27,21 @@ public class GestorIP {
             System.out.println("Demasiados intentos, acceso denegado.");
             return;
         }
-        if (leerSiNo("¿Cargar datos de ejemplo? (s/n): ")) {
-            cargarEjemplo();
-        }
+        if (leerSiNo("¿Cargar datos de ejemplo? (s/n): ")) cargarEjemplo();
 
         int opcion;
         do {
-            System.out.println("\n--- MENÚ ---");
-            System.out.println("1. Registrar dispositivo");
-            System.out.println("2. Asignar IP");
-            System.out.println("3. Ver todos los registros");
-            System.out.println("4. Ver dispositivos de una VLAN");
-            System.out.println("5. Buscar por nombre o IP");
-            System.out.println("6. Modificar dispositivo");
-            System.out.println("7. Consultar una IP");
-            System.out.println("8. Mapa de la red");
-            System.out.println("9. Reservar o liberar una IP");
-            System.out.println("10. Eliminar dispositivo");
-            System.out.println("0. Salir");
+            System.out.println("\n--- MENÚ ---\n1. Registrar dispositivo\n2. Asignar IP"
+                    + "\n3. Ver todos los registros\n4. Ver dispositivos de una VLAN\n5. Buscar por nombre o IP"
+                    + "\n6. Modificar dispositivo\n7. Consultar una IP\n8. Mapa de la red"
+                    + "\n9. Reservar o liberar una IP\n10. Eliminar dispositivo\n0. Salir");
             opcion = leerNumero("Opción: ", 0, 10);
 
             switch (opcion) {
                 case 1: registrar(); break;
                 case 2: asignarIp(); break;
-                case 3: verRegistros(); break;
-                case 4: verPorVlan(); break;
+                case 3: listar(""); break;
+                case 4: listar(vlans[elegirVlan()]); break;
                 case 5: buscar(); break;
                 case 6: modificar(); break;
                 case 7: consultarIp(); break;
@@ -68,12 +58,9 @@ public class GestorIP {
             System.out.println("\nIntento " + i + " de 3");
             String usuario = leer("Usuario: ");
             String clave = leer("Contraseña: ");
-            if (usuario.equals("admin") && clave.equals("admin123")) {
-                System.out.println("Bienvenido, Administrador");
-                return true;
-            }
-            if (usuario.equals("soporte") && clave.equals("soporte123")) {
-                System.out.println("Bienvenido, Soporte Tecnico");
+            if (usuario.equals("admin") && clave.equals("admin123")
+                    || usuario.equals("soporte") && clave.equals("soporte123")) {
+                System.out.println("Bienvenido, " + usuario);
                 return true;
             }
             System.out.println("Usuario o contraseña incorrectos.");
@@ -114,33 +101,22 @@ public class GestorIP {
 
     static void registrar() {
         String nombre = leerNombre();
-        if (buscarPorNombre(nombre) != null) {
+        if (buscarDispositivo(nombre) != null) {
             System.out.println("Ya existe un dispositivo con ese nombre.");
             return;
         }
-        String tipo = elegirTipo();
-        String responsable = leerResponsable();
-        String info = leerInfo();
-        Dispositivo d = agregar(nombre, tipo, responsable, info);
+        Dispositivo d = agregar(nombre, elegirTipo(), leerResponsable(), leerInfo());
         registrados++;
         System.out.println("Dispositivo registrado.");
-        if (leerSiNo("¿Asignarle una IP ahora? (s/n): ")) {
-            darIp(d);
-        }
+        if (leerSiNo("¿Asignarle una IP ahora? (s/n): ")) darIp(d);
     }
 
     static void asignarIp() {
         Dispositivo d = pedirDispositivo();
-        if (d == null) {
-            return;
+        if (d == null) return;
+        if (d.ip.isEmpty() || leerSiNo("Ya tiene la IP " + d.ip + ". ¿Moverlo a otra VLAN? (s/n): ")) {
+            darIp(d);
         }
-        if (!d.ip.isEmpty()) {
-            System.out.println("Ya tiene la IP " + d.ip + " en " + d.vlan + ".");
-            if (!leerSiNo("¿Moverlo a otra VLAN? (s/n): ")) {
-                return;
-            }
-        }
-        darIp(d);
     }
 
     static void darIp(Dispositivo d) {
@@ -156,82 +132,50 @@ public class GestorIP {
         }
     }
 
-    static void verRegistros() {
-        ArrayList<Dispositivo> lista = new ArrayList<>(dispositivos);
-        lista.sort((a, b) -> a.nombre.compareToIgnoreCase(b.nombre));
-        imprimirLista(lista);
-    }
-
-    static void verPorVlan() {
-        int v = elegirVlan();
-        ArrayList<Dispositivo> lista = new ArrayList<>();
-        for (int i = 1; i <= totalIps[v]; i++) {
-            Dispositivo d = buscarPorIp(redes[v] + i);
-            if (d != null) {
-                lista.add(d);
-            }
-        }
-        imprimirLista(lista);
-    }
-
-    static void imprimirLista(ArrayList<Dispositivo> lista) {
+    static void listar(String vlan) {
+        dispositivos.sort((a, b) -> a.nombre.compareToIgnoreCase(b.nombre));
         String formato = "%-21s %-16s %-21s %-15s %-15s %s%n";
         System.out.printf(formato, "NOMBRE", "TIPO", "RESPONSABLE", "VLAN", "IP", "INFO");
-        for (Dispositivo d : lista) {
-            System.out.printf(formato, d.nombre, d.tipo, d.responsable, d.vlan, d.ip, d.info);
+        int total = 0;
+        for (Dispositivo d : dispositivos) {
+            if (vlan.isEmpty() || d.vlan.equals(vlan)) {
+                System.out.printf(formato, d.nombre, d.tipo, d.responsable, d.vlan, d.ip, d.info);
+                total++;
+            }
         }
-        System.out.println("Total: " + lista.size());
+        System.out.println("Total: " + total);
     }
 
     static void imprimir(Dispositivo d) {
-        System.out.println("Nombre: " + d.nombre);
-        System.out.println("Tipo: " + d.tipo);
-        System.out.println("Responsable: " + d.responsable);
-        System.out.println("VLAN: " + d.vlan);
-        System.out.println("IP: " + d.ip);
-        System.out.println("Información: " + d.info);
+        System.out.println("Nombre: " + d.nombre + "\nTipo: " + d.tipo + "\nResponsable: " + d.responsable
+                + "\nVLAN: " + d.vlan + "\nIP: " + d.ip + "\nInformación: " + d.info);
     }
 
     static void buscar() {
-        String texto = leer("Nombre o IP: ");
-        Dispositivo d = buscarPorNombre(texto);
-        if (d == null) {
-            d = buscarPorIp(texto);
-        }
-        if (d == null) {
-            System.out.println("No se encontró.");
-        } else {
-            imprimir(d);
-        }
+        Dispositivo d = pedirDispositivo();
+        if (d != null) imprimir(d);
     }
 
     static void modificar() {
         Dispositivo d = pedirDispositivo();
-        if (d == null) {
-            return;
-        }
+        if (d == null) return;
         imprimir(d);
         System.out.println("\n1. Nombre\n2. Tipo\n3. Responsable\n4. Información\n5. Cancelar");
         int opcion = leerNumero("¿Qué quieres cambiar? ", 1, 5);
+        if (opcion == 5) return;
 
-        if (opcion == 5) {
-            return;
-        }
         if (opcion == 1) {
             String nuevo = leerNombre();
-            Dispositivo otro = buscarPorNombre(nuevo);
+            Dispositivo otro = buscarDispositivo(nuevo);
             if (otro != null && otro != d) {
                 System.out.println("Ese nombre ya está en uso.");
                 return;
             }
             d.nombre = nuevo;
-        } else if (opcion == 2) {
-            d.tipo = elegirTipo();
-        } else if (opcion == 3) {
-            d.responsable = leerResponsable();
-        } else {
-            d.info = leerInfo();
         }
+        if (opcion == 2) d.tipo = elegirTipo();
+        if (opcion == 3) d.responsable = leerResponsable();
+        if (opcion == 4) d.info = leerInfo();
         modificados++;
         System.out.println("Datos actualizados.");
     }
@@ -243,10 +187,9 @@ public class GestorIP {
             System.out.println("Esa IP no es de la oficina.");
             return;
         }
-        System.out.println("VLAN: " + vlans[v]);
-        System.out.println("Estado: " + estado(ip));
+        System.out.println("VLAN: " + vlans[v] + "\nEstado: " + estado(ip));
         if (estado(ip).equals("OCUPADA")) {
-            System.out.println("La usa: " + buscarPorIp(ip).nombre);
+            System.out.println("La usa: " + buscarDispositivo(ip).nombre);
         }
     }
 
@@ -255,10 +198,8 @@ public class GestorIP {
             System.out.println("\n" + vlans[v]);
             for (int i = 1; i <= totalIps[v]; i++) {
                 String ip = redes[v] + i;
-                String usa = "";
-                if (buscarPorIp(ip) != null) {
-                    usa = buscarPorIp(ip).nombre + " - " + buscarPorIp(ip).responsable;
-                }
+                Dispositivo d = buscarDispositivo(ip);
+                String usa = d == null ? "" : d.nombre + " - " + d.responsable;
                 System.out.printf("%-16s %-11s %s%n", ip, estado(ip), usa);
             }
         }
@@ -269,7 +210,7 @@ public class GestorIP {
         if (vlanDeIp(ip) == -1) {
             System.out.println("Esa IP no es de la oficina.");
         } else if (estado(ip).equals("OCUPADA")) {
-            System.out.println("No se puede, la está usando " + buscarPorIp(ip).nombre + ".");
+            System.out.println("No se puede, la está usando " + buscarDispositivo(ip).nombre + ".");
         } else if (reservadas.contains(ip)) {
             reservadas.remove(ip);
             System.out.println("Se quitó la reserva de " + ip);
@@ -281,9 +222,7 @@ public class GestorIP {
 
     static void eliminar() {
         Dispositivo d = pedirDispositivo();
-        if (d == null) {
-            return;
-        }
+        if (d == null) return;
         imprimir(d);
         if (leerSiNo("¿Seguro que quieres eliminarlo? (s/n): ")) {
             dispositivos.remove(d);
@@ -294,55 +233,34 @@ public class GestorIP {
 
     static void estadisticas() {
         System.out.println("\nESTADÍSTICAS");
+        int sinIp = dispositivos.size();
         for (int v = 0; v < vlans.length; v++) {
             int ocupadas = contar(v, "OCUPADA");
+            sinIp -= ocupadas;
             System.out.println(vlans[v] + ": " + ocupadas + " de " + totalIps[v] + " ocupadas ("
                     + ocupadas * 100 / totalIps[v] + "%), " + contar(v, "RESERVADA") + " reservadas");
-        }
-        int sinIp = 0;
-        for (Dispositivo d : dispositivos) {
-            if (d.ip.isEmpty()) {
-                sinIp++;
-            }
         }
         System.out.println("Dispositivos: " + dispositivos.size() + " (" + sinIp + " sin IP)");
         System.out.println("Registrados: " + registrados + ", IPs asignadas: " + asignadas
                 + ", modificados: " + modificados + ", eliminados: " + eliminados);
     }
 
-    static Dispositivo buscarPorNombre(String nombre) {
+    static Dispositivo buscarDispositivo(String texto) {
         for (Dispositivo d : dispositivos) {
-            if (d.nombre.equalsIgnoreCase(nombre)) {
-                return d;
-            }
-        }
-        return null;
-    }
-
-    static Dispositivo buscarPorIp(String ip) {
-        for (Dispositivo d : dispositivos) {
-            if (d.ip.equals(ip)) {
-                return d;
-            }
+            if (d.nombre.equalsIgnoreCase(texto) || d.ip.equals(texto)) return d;
         }
         return null;
     }
 
     static String estado(String ip) {
-        if (buscarPorIp(ip) != null) {
-            return "OCUPADA";
-        }
-        if (reservadas.contains(ip)) {
-            return "RESERVADA";
-        }
+        if (buscarDispositivo(ip) != null) return "OCUPADA";
+        if (reservadas.contains(ip)) return "RESERVADA";
         return "LIBRE";
     }
 
     static String primeraLibre(int v) {
         for (int i = 1; i <= totalIps[v]; i++) {
-            if (estado(redes[v] + i).equals("LIBRE")) {
-                return redes[v] + i;
-            }
+            if (estado(redes[v] + i).equals("LIBRE")) return redes[v] + i;
         }
         return null;
     }
@@ -350,9 +268,7 @@ public class GestorIP {
     static int contar(int v, String buscado) {
         int total = 0;
         for (int i = 1; i <= totalIps[v]; i++) {
-            if (estado(redes[v] + i).equals(buscado)) {
-                total++;
-            }
+            if (estado(redes[v] + i).equals(buscado)) total++;
         }
         return total;
     }
@@ -360,19 +276,15 @@ public class GestorIP {
     static int vlanDeIp(String ip) {
         for (int v = 0; v < vlans.length; v++) {
             for (int i = 1; i <= totalIps[v]; i++) {
-                if (ip.equals(redes[v] + i)) {
-                    return v;
-                }
+                if (ip.equals(redes[v] + i)) return v;
             }
         }
         return -1;
     }
 
     static Dispositivo pedirDispositivo() {
-        Dispositivo d = buscarPorNombre(leer("Nombre del dispositivo: "));
-        if (d == null) {
-            System.out.println("No existe ese dispositivo.");
-        }
+        Dispositivo d = buscarDispositivo(leer("Nombre o IP: "));
+        if (d == null) System.out.println("No se encontró.");
         return d;
     }
 
@@ -396,14 +308,12 @@ public class GestorIP {
 
     // repite la pregunta hasta que la respuesta cumpla la regla
     static String leerValido(String mensaje, String regla, String error) {
-        System.out.print(mensaje);
-        String texto = sc.nextLine().trim();
-        while (!texto.matches(regla)) {
-            System.out.println(error);
+        while (true) {
             System.out.print(mensaje);
-            texto = sc.nextLine().trim();
+            String texto = sc.nextLine().trim();
+            if (texto.matches(regla)) return texto;
+            System.out.println(error);
         }
-        return texto;
     }
 
     static String leer(String mensaje) {
@@ -423,17 +333,14 @@ public class GestorIP {
     }
 
     static boolean leerSiNo(String mensaje) {
-        String r = leerValido(mensaje, "(?i)s|si|sí|n|no", "Responde s o n.");
-        return r.toLowerCase().startsWith("s");
+        return leerValido(mensaje, "(?i)s|si|sí|n|no", "Responde s o n.").toLowerCase().startsWith("s");
     }
 
     static int leerNumero(String mensaje, int min, int max) {
         while (true) {
             try {
                 int n = Integer.parseInt(leer(mensaje));
-                if (n >= min && n <= max) {
-                    return n;
-                }
+                if (n >= min && n <= max) return n;
                 System.out.println("Debe ser entre " + min + " y " + max + ".");
             } catch (NumberFormatException e) {
                 System.out.println("Escribe un número.");
